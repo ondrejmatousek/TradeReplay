@@ -1,0 +1,40 @@
+# Linux VPS: both services share host networking. Node binds only 127.0.0.1.
+services:
+  app:
+    build: .
+    init: true
+    restart: unless-stopped
+    network_mode: host
+    environment:
+      TRADE_REPLAY_ENV: production
+      APP_ORIGIN: https://${DOMAIN:?Set DOMAIN to your real hostname}
+      TRADE_REPLAY_DATA_DIR: /app/data
+      PORT: "4173"
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+    volumes:
+      - ${DATA_DIR:?Set DATA_DIR to the persistent absolute directory}:/app/data
+    logging:
+      options:
+        max-size: "10m"
+        max-file: "3"
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    network_mode: host
+    environment:
+      DOMAIN: ${DOMAIN:?Set DOMAIN}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      app:
+        condition: service_healthy
+    logging:
+      options:
+        max-size: "10m"
+        max-file: "3"
+volumes:
+  caddy_data:
+  caddy_config:

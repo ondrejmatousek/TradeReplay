@@ -1,0 +1,10 @@
+node_modules
+dist
+data
+.git
+.codex
+.agents
+.env
+.env.*
+deploy/*.env
+*.log

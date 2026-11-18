@@ -1,0 +1,9 @@
+/* Hand-tuned corrections of the generated light theme (theme-light.css): white cards on a light grey page. */
+html.theme-light{--bg:#f3f5f8;--panel:#ffffff;--border:#dde2e9;background:#f3f5f8}
+html.theme-light body{background:#f3f5f8}
+html.theme-light .sidebar{background:#fbfcfd}
+html.theme-light .stats{background:#ffffff}
+html.theme-light .new-session-card{background:#fbfaf7}
+html.theme-light .new-session-card:hover{background:#f6f1e8}
+html.theme-light dialog{background:#ffffff}
+html.theme-light .indicator-dialog{background:#ffffff}

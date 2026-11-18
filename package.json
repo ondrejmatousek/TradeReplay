@@ -1,0 +1,30 @@
+{
+  "name": "trade-replay",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "node --watch --use-system-ca server/index.mjs --dev",
+    "build": "vite build",
+    "start": "node --use-system-ca server/index.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "data:pilot": "node --use-system-ca scripts/import-pilot.mjs",
+    "data:verify": "node scripts/verify-data.mjs",
+    "user:create": "node --use-system-ca scripts/create-user.mjs",
+    "data:history": "node --use-system-ca scripts/import-history.mjs",
+    "data:update": "node --use-system-ca scripts/update-data.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/dm-sans": "^5.3.0",
+    "@fontsource-variable/manrope": "^5.3.0",
+    "dukascopy-node": "^1.51.1",
+    "google-auth-library": "^11.3.3",
+    "lightweight-charts": "^5.2.0"
+  },
+  "devDependencies": {
+    "vite": "^7.2.0"
+  }
+}

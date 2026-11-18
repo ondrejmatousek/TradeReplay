@@ -1,0 +1,94 @@
+# TradeReplay na Oracle Cloud
+
+Produkční adresa: https://tradereplay.138-2-189-34.sslip.io/
+
+Při nasazení 6. 11. 2026 bylo přeneseno a podle SHA-256 ověřeno všech 405 katalogovaných datasetů. Přes veřejné HTTPS bylo ověřeno přihlášení obou účtů a načtení historie US100, GBP/AUD a XAU/USD z roku 2016. Podpora Google OAuth je nasazená; skutečné Google přihlášení se aktivuje až dodáním Client ID a Client Secret podle [google-login.md](google-login.md).
+
+Server: Ubuntu 24.04 ARM64, `138.2.189.34`, SSH uživatel `ubuntu`, aplikace v `/srv/tradereplay`. Docker Compose spouští Node aplikaci na loopbacku 4173 a Caddy na portech 80/443. HTTPS certifikáty obnovuje Caddy automaticky; jeho úložiště je trvalý Docker volume.
+
+Účty `ondra` a `manzelka` mají oddělené sessions. Dvě původní lokální sessions byly přiřazeny účtu `ondra` pouze v produkční kopii databáze. Lokální aplikace zůstává bez přihlašování. Přístupové údaje jsou pouze v lokálním souboru `data/oracle-ssh/accounts.json`, adresář má omezená oprávnění. Do dokumentace ani repozitáře hesla nepatří.
+
+## Kontrola služby na serveru
+
+```sh
+cd /srv/tradereplay
+sudo docker compose --env-file deploy/production.env ps
+sudo docker compose --env-file deploy/production.env logs --tail=40 app
+sudo docker compose --env-file deploy/production.env logs --tail=40 caddy
+```
+
+Veřejná kontrola: `https://tradereplay.138-2-189-34.sslip.io/api/health`. Očekávaný výsledek obsahuje `status: ok` a `mode: deployment`.
+
+## Data
+
+Trvalá databáze a datasetové soubory jsou v `/srv/tradereplay/data`. Data nejsou součástí kontejnerového obrazu. Dokončený přenos a shodu všech SHA-256 zaznamenává `data/deployment-verification.json`; jeho nepřítomnost znamená, že tento závěrečný krok ještě není potvrzený. Přenos cenových souborů nepřepisuje produkční databázi ani rozehrané sessions.
+
+Oracle firewall i systémový firewall povolují pro web TCP 80/443. SSH používá TCP 22. Aplikace nevystavuje port 4173 veřejně. Bezplatná DNS adresa obsahuje IP serveru; při změně veřejné IP je potřeba upravit adresu v `deploy/production.env` a přístupovou adresu uživatelů.
+
+## Plánované další kroky
+
+Týdenní doplňování všech Dukascopy instrumentů a pravidelné zálohy mimo server zatím nejsou nakonfigurované. Původní export a historická data zůstávají na lokálním počítači. Samotná týdenní aktualizace nechrání Always Free instanci před případným odebráním Oracle podle pravidel neaktivity.
+
+## Aktualizace kódu
+
+Kód se aktualizuje bez zásahu do `data/` a `deploy/production.env`: před nahráním se uloží záloha kódu a SQLite do `/srv/tradereplay-backups/`, pak `docker compose --env-file deploy/production.env build app` a `up -d app`. Poslední aktualizace 12. 11. 2026 (historie svíček před začátkem session, nový výchozí rozsah session, setup 1:1 jako v TradingView, COT a volume profile); zálohy `code-20261112T195537Z.tgz` a `backup-20261112T195537Z.sqlite`. Návrat: rozbalit zálohu kódu do `/srv/tradereplay` a znovu `build app` + `up -d app`. Hlášku „Cannot open directory /etc/ssl/certs“ v logu lze ignorovat; Node použije vestavěné certifikáty a odchozí HTTPS funguje.
+
+13. 11. 2026: Shift pro vodorovné kreslení a posuny, nastavení nákresu s cenou na cenové ose; zálohy `code-20261113T094826Z.tgz` a `backup-20261113T094826Z.sqlite`.
+
+13. 11. 2026 odpoledne: Fixed Range Volume Profile kreslený dvěma kliknutími s linkou za myší, nad svíčkami, dvojklik otevře nastavení, výchozí počet řádků; zálohy `code-20261113T112948Z.tgz` a `backup-20261113T112948Z.sqlite`. Pozor: `docker compose exec -T` v `ssh … bash -s` spotřebuje zbytek skriptu ze stdin, přidej `</dev/null`.
+
+13. 11. 2026 12:00 UTC: výběr Fixed Range Volume Profile kliknutím a mazání klávesou Delete; zálohy `code-20261113T120049Z.tgz` a `backup-20261113T120049Z.sqlite`.
+
+13. 11. 2026 12:02 UTC: legenda indikátorů jako text v levém horním rohu grafu (tlačítka při najetí); zálohy `code-20261113T120226Z.tgz` a `backup-20261113T120226Z.sqlite`.
+
+13. 11. 2026 12:13 UTC: nastavení trendovky/čar/zón (styl, prodloužení, statistiky, souřadnice), FRVP s tažením rohů a dialogem jako v TradingView, výraznější FRVP, táhlo výšky grafu; zálohy `code-20261113T121256Z.tgz` a `backup-20261113T121256Z.sqlite`.
+
+13. 11. 2026 12:25 UTC: oprava roztaženého dialogu nastavení (height:fit-content).
+
+13. 11. 2026 12:22 UTC: hrany FRVP procházejí středem (knotem) první a poslední svíčky.
+
+13. 11. 2026 12:35 UTC: aktuální svíčka (podle TF grafu, s dnem v týdnu a časem do uzavření) v liště replaye; zálohy v /srv/tradereplay-backups.
+
+13. 11. 2026 12:36 UTC: ovládání replaye uprostřed lišty.
+
+13. 11. 2026 12:45 UTC: společná historie Ctrl+Z pro nákresy a FRVP.
+
+13. 11. 2026 12:55 UTC: Ctrl+Z i pro indikátory (přidání, odebrání, nastavení, viditelnost).
+
+13. 11. 2026 12:58 UTC: mazání session z dashboardu (POST /api/sessions/:id/delete, jen vlastník).
+
+13. 11. 2026 13:01 UTC: vybraný setup ukazuje TP, vstup a SL na cenové ose.
+
+13. 11. 2026 13:10 UTC: setupy Long/Short bez rámečků zón, jen dělicí čára vstupu.
+
+13. 11. 2026 13:20 UTC: štítek Vstup u otevřeného obchodu s průběžným P/L a křížkem pro okamžité uzavření.
+
+14. 11. 2026: aktivní kreslicí nástroj má přednost před existujícími objekty (long/short lze vložit do obdélníku).
+
+14. 11. 2026: Ctrl+Z i na české klávesnici, středové úchyty obdélníku, menší kroužek magnetu.
+
+14. 11. 2026: úchyty ve všech rozích a středech hran obdélníku, plynulé přepnutí TF (historie se načte před přepnutím).
+
+14. 11. 2026: nové kreslicí nástroje (čáry, Fibonacci, tvary, anotace, měření), šablony indikátorů s oblíbenými na liště, TF 30m, popisky setupu jen u vybraného.
+
+14. 11. 2026: okno Indikátory v rozložení TradingView (hledání, sekce, oblíbené), tlačítko bez počtu, sbalitelná legenda.
+
+14. 11. 2026: rychlé přepínání TF — diskový cache agregovaných svíček (data/aggregates), cache seznamu datasetů, první dávka historie 250 svíček a zbytek na pozadí.
+
+14. 11. 2026: COT indikátor — režimy COT Index (26/52/156 t), čisté pozice, open interest; obrácení vůči páru; zveřejnění pátek 20:30 UTC (svátky pondělí); COT pro XAGUSD.
+
+14. 11. 2026: historie grafu se agreguje ve worker vlákně (neblokuje příkazy), po startu se na pozadí předpočítá cache 1h/4h/1D/1W/1M; keep-alive 75 s proti 502 přes Caddy; přepnutí TF nečeká na doplňování historie.
+
+14. 11. 2026: tlačítka A (automatické měřítko + výchozí zobrazení) a L (logaritmická osa) na cenové ose.
+
+14. 11. 2026: výchozí zobrazení grafu (2,5 px na svíčku, 8 % místa vpravo); A svítí jen ve výchozím zobrazení a vrací do něj.
+
+14. 11. 2026: ticker v grafu je jen text (nová session jen z dashboardu).
+
+14. 11. 2026: menu účtu pod avatarem (e-mail, Odhlásit); tlačítko Propojit Google odstraněno z lišty.
+
+16. 11. 2026: přepínač světlého / tmavého grafu vedle avataru účtu.
+
+16. 11. 2026: přepínač vzhledu grafu vpravo nahoře na všech obrazovkách; text Soukromý účet z horní lišty odstraněn.
+
+16. 11. 2026: světlý / tmavý vzhled celé aplikace (src/theme-light.css generuje scripts/build-light-theme.mjs).
