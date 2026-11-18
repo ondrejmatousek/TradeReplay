@@ -92,3 +92,5 @@ Kód se aktualizuje bez zásahu do `data/` a `deploy/production.env`: před nahr
 16. 11. 2026: přepínač vzhledu grafu vpravo nahoře na všech obrazovkách; text Soukromý účet z horní lišty odstraněn.
 
 16. 11. 2026: světlý / tmavý vzhled celé aplikace (src/theme-light.css generuje scripts/build-light-theme.mjs).
+
+18. 11. 2026: karta Denní výkonnost v detailu session s užšími sloupci a bez horizontálního scrollu; zálohy `code-20261118T063842Z.tgz` a `backup-20261118T063842Z.sqlite`.
