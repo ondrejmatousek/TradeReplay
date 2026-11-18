@@ -1,4 +1,6 @@
 import {sessionDashboardTemplate,renderSessionTrades} from './session-dashboard.js';
+import {sessionAnalytics} from './session-analytics.js';
+import {EXPORT_FILTERS,EXPORT_IMAGES,AI_IMAGE_LIMIT,selectExportTrades} from './trade-export.js';
 import {SessionOverlay} from './session-overlay.js';
 import {MARKET_SESSIONS,normalizeSessionSettings,nextMarketSession} from './market-sessions.js';
 import {sessionDatasets,historyBounds,planSessionRange,sessionInputTime,defaultSessionStart} from './session-data.js';
@@ -158,10 +160,34 @@ async function openSessionDashboard(id) {
     dialog.querySelector('form').onsubmit=async e=>{e.preventDefault();const button=e.target.querySelector('[type=submit]');button.disabled=true;try{await api(`/sessions/${id}/command`,{action:'metadata',...Object.fromEntries(new FormData(e.target))});dialog.close();await openSessionDashboard(id);}catch(error){dialog.querySelector('.form-error').textContent=error.message;button.disabled=false;}};
   };
   document.querySelector('#sd-settings').onclick=edit;document.querySelector('#sd-description').onclick=edit;
+  document.querySelector('#sd-export').onclick=()=>exportSessionModal(id,s,overview.snapshot);
   let tableState={page:0,size:5,filter:'closed'};
   const renderTable=next=>{tableState={...tableState,...next};renderSessionTrades(document.querySelector('#sd-trades'),s,displayZone,{...tableState,onChange:renderTable});};
   document.querySelector('#sd-trade-filter').onchange=e=>renderTable({page:0,filter:e.target.value});renderTable();
   window.scrollTo(0,0);
+}
+function exportSessionModal(id,s,snapshot){
+  const analytics=sessionAnalytics(s,snapshot,displayZone);
+  if(!analytics.closed.length){toast('Session zatím nemá žádné uzavřené obchody k exportu.');return;}
+  const options=values=>Object.entries(values).map(([value,label])=>`<option value="${value}">${esc(label)}</option>`).join('');
+  const dialog=modal(`<h2>Export pro AI</h2><p class="muted export-intro">Stáhne ZIP s reportem obchodů (Markdown), daty (JSON) a obrázky grafu ke každému obchodu. Soubor nahraj do chatu s AI (Claude, ChatGPT) a použij připravené zadání z README.</p><form id="sd-export-form"><label>Obchody<select name="filter">${options(EXPORT_FILTERS)}</select></label><label>Počet posledních obchodů<input name="limit" type="number" min="0" step="1" value="0" inputmode="numeric"><small class="muted">0 = všechny vybrané</small></label><label>Obrázky<select name="images">${options(EXPORT_IMAGES)}</select></label><p class="export-summary" aria-live="polite"></p><div class="form-error" role="alert"></div><button type="submit" class="button primary full">${icon('download')}Stáhnout ZIP</button></form>`);
+  const form=dialog.querySelector('form'),summary=dialog.querySelector('.export-summary');
+  const read=()=>{const v=Object.fromEntries(new FormData(form));return {filter:v.filter,images:v.images,limit:Math.max(0,Math.floor(Number(v.limit)||0))};};
+  const update=()=>{const o=read(),count=selectExportTrades(analytics.closed,o).length,images=count*(o.images==='both'?2:o.images==='entry'?1:0);
+    summary.textContent=`Obchodů v exportu: ${count} · obrázků: ${images}`+(images>AI_IMAGE_LIMIT?` · Chat AI obvykle přijme asi ${AI_IMAGE_LIMIT} obrázků v jedné zprávě, zvaž menší výběr nebo jen obrázky vstupu.`:'');
+    summary.classList.toggle('warning',images>AI_IMAGE_LIMIT);};
+  form.oninput=update;update();
+  form.onsubmit=async e=>{e.preventDefault();const button=form.querySelector('[type=submit]'),error=dialog.querySelector('.form-error');button.disabled=true;error.textContent='';
+    const chosen=read(),closeButton=dialog.querySelector('.modal-close'),fields=[...form.elements],block=event=>event.preventDefault();
+    fields.forEach(el=>el.disabled=true);closeButton.disabled=true;form.oninput=null;dialog.addEventListener('cancel',block);
+    try{
+      const {buildSessionExport}=await import('./session-export.js');
+      const result=await buildSessionExport({session:s,snapshot,analytics,zone:displayZone,theme:chartTheme,options:chosen,loadData:()=>api(`/sessions/${id}/data`),onProgress:text=>{summary.textContent=text;}});
+      const url=URL.createObjectURL(result.blob),link=document.createElement('a');link.href=url;link.download=result.fileName;document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+      dialog.close();toast(`Export připraven (obchody: ${result.tradeCount}, obrázky: ${result.imageCount}).`);
+    }catch(err){error.textContent=err.message;update();}
+    finally{fields.forEach(el=>el.disabled=false);closeButton.disabled=false;form.oninput=update;dialog.removeEventListener('cancel',block);}
+  };
 }
 function datasetCard(d) {
   return `<article class="dataset-card"><div class="card-top"><span class="source-mark">D</span><div><h3>${esc(d.provider)}</h3><span class="muted small-text">${esc(d.label)} · ${esc(d.priceType.toUpperCase())}</span></div><span class="badge success">${icon('check')} Uloženo</span></div><div class="dataset-range">${timestamp(d.from)} <span>→</span> ${timestamp(d.to-60)} UTC</div><div class="dataset-facts"><span><small>Základní interval</small><strong>1 minuta</strong></span><span><small>Počet svíček</small><strong>${number(d.count)}</strong></span><span><small>Časové pásmo</small><strong>UTC</strong></span></div><div class="timeframe-tags">${TIMEFRAMES.map(t => `<span>${t}</span>`).join('')}</div><details><summary>Kvalita a původ dat</summary><p>${esc(d.sourceSymbol||d.symbol)} · ${esc(d.kind||'forex')} · ${esc(d.executionModel||'BID + ASK')}</p><p>${esc(d.notice||'')}</p><p>SHA-256: <code>${esc(d.hash)}</code></p><p>${d.gapCount??d.gaps.length} časových mezer včetně víkendů. ${(d.unmatchedBid||0) + (d.unmatchedAsk||0)} nepárových kotací vynecháno. Mezery se nedoplňují. ${number(d.unmatchedConversion||0)} minut vynecháno bez převodu do USD.</p>${d.emptyDays?.some(e=>!e.expectedClosure&&!e.partial)?`<p class="negative">Prázdné pracovní dny ve zdroji: ${esc(d.emptyDays.filter(e=>!e.expectedClosure&&!e.partial).map(e=>e.date).join(', '))}. Dataset nepředstavuje souvislé úplné pokrytí.</p>`:''}<p>Denní hranice 00:00 UTC, týden od pondělí. Počáteční a koncové vyšší svíčky mohou být neúplné.</p>${d.gaps.slice(0,8).map(g => `<div class="gap-row">${timestamp(g.after)} → ${timestamp(g.before)} · ${g.minutes} min</div>`).join('')}</details><button class="button secondary full dataset-session" data-id="${d.id}">${icon('plus')}Vytvořit session s těmito daty</button></article>`;
