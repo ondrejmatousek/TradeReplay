@@ -23,6 +23,6 @@ app-development skill (C:\AI-Harness\skills\app-development\SKILL.md).
 - Never read or print secrets from `data/oracle-ssh/` or production env files.
 - Deployment: Oracle Cloud, see docs/oracle-operations.md. Deploy only on explicit
   request, always with backups of code and database.
-- The folder is not a Git repository yet.
+- Local Git repository (branch main, no remote). Never add a remote or push without approval.
 - `src/theme-light.css` is generated: after colour changes in `src/style.css` run
   `node scripts/build-light-theme.mjs` (a test checks it is up to date).
