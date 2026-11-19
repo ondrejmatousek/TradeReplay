@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { openTrade, processBar, moveStopToBreakeven, tradeOutcome, closeTrade } from '../src/engine.js';
+import { openTrade, processBar, moveStopToBreakeven, restoreStop, tradeOutcome, closeTrade } from '../src/engine.js';
 import { sessionAnalytics } from '../src/session-analytics.js';
 import { tradeRecord } from '../src/trade-export.js';
 
@@ -85,4 +85,37 @@ test('export keeps the planned stop and marks the breakeven result', () => {
   assert.equal(w.exitType, 'target'); assert.equal(w.result, 'win'); assert.equal(w.initialStopLoss, won.trades[0].initialStop);
   const manual = longTrade(); closeTrade(manual, minute(60), 'l');
   assert.equal(tradeRecord({ trade:manual.trades[0], no:1 }).exitType, 'manual');
+});
+
+test('a breakeven stop can be returned to the original stop-loss and moved again', () => {
+  const s = longTrade(), t = s.trades[0], original = t.stop, profit = minute(60, 1.101, 1.102, 1.1008, 1.1015);
+  assert.throws(() => restoreStop(s, profit, 'l'), /není posunutý/);
+  moveStopToBreakeven(s, profit, 'l');
+  restoreStop(s, profit, 'l');
+  assert.equal(t.stop, original);
+  assert.equal(t.initialStop, undefined); assert.equal(t.breakevenAt, undefined);
+  processBar(s, minute(120, 1.101, 1.1012, 1.1, 1.1003));
+  assert.equal(t.status, 'open', 'touching entry no longer closes the trade');
+  moveStopToBreakeven(s, profit, 'l');
+  assert.equal(t.initialStop, original);
+  assert.throws(() => restoreStop(s, minute(180, 1.1, 1.1, 1.0985, 1.0985), 'missing'), /neexistuje/);
+});
+
+test('the original stop cannot be restored once price is already beyond it', () => {
+  const short = session();
+  openTrade(short, minute(0), { side:'sell', lots:1, stopPips:20, targetPips:40 }, 's');
+  const t = short.trades[0];
+  moveStopToBreakeven(short, minute(60, 1.0995, 1.1, 1.099, 1.0995), 's');
+  // Synthetic quote above the original short stop without having touched the BE stop.
+  assert.throws(() => restoreStop(short, minute(120, 1.103, 1.103, 1.103, 1.103), 's'), /za aktuální cenou/);
+  assert.equal(t.stop, t.entry);
+});
+
+test('a short breakeven stop returns to the original stop above entry', () => {
+  const short = session();
+  openTrade(short, minute(0), { side:'sell', lots:1, stopPips:20, targetPips:40 }, 's');
+  const t = short.trades[0], original = t.stop, profit = minute(60, 1.0995, 1.1, 1.099, 1.0995);
+  moveStopToBreakeven(short, profit, 's');
+  restoreStop(short, profit, 's');
+  assert.equal(t.stop, original); assert.ok(t.stop > t.entry);
 });

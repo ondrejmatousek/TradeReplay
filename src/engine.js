@@ -127,6 +127,17 @@ export function moveStopToBreakeven(session, bar, id) {
   Object.assign(trade,{ initialStop:trade.initialStop ?? trade.stop, stop:trade.entry, breakevenAt:bar.time+60 });
 }
 
+// Returns a stop moved to breakeven back to the original stop-loss.
+export function restoreStop(session, bar, id) {
+  const trade = session.trades.find(t => t.id === id && t.status === 'open');
+  if (!trade) throw new Error('Otevřený obchod neexistuje.');
+  if (trade.stop !== trade.entry || !Number.isFinite(trade.initialStop)) throw new Error('Stop-loss není posunutý na breakeven.');
+  const direction = trade.side === 'buy' ? 1 : -1, exitQuote = trade.side === 'buy' ? bar.close : bar.ask.close;
+  if (direction*(exitQuote-trade.initialStop) <= 0) throw new Error('Původní stop-loss je už za aktuální cenou.');
+  trade.stop = trade.initialStop;
+  delete trade.initialStop; delete trade.breakevenAt;
+}
+
 /** Result type of a closed trade: 'stop' | 'breakeven' | 'target' | 'manual'. */
 export function tradeOutcome(trade) {
   const reason = String(trade.reason || '');

@@ -9,7 +9,7 @@ import { randomUUID } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { datasetSummaries, sessions, getDataset, getBars, getSession, saveSession, deleteSession } from './store.mjs';
 import { importStatus, startImport } from './importer.mjs';
-import { TIMEFRAMES, advance, openTrade, closeTrade, cancelOrder,moveStopToBreakeven,goToMarketSession,floating } from '../src/engine.js';
+import { TIMEFRAMES, advance, openTrade, closeTrade, cancelOrder,moveStopToBreakeven,restoreStop,goToMarketSession,floating } from '../src/engine.js';
 import { validateDrawings } from '../src/drawing-model.js';
 import { createAuth } from './auth.mjs';
 import {createGoogleAuth} from './google-auth.mjs';
@@ -127,6 +127,7 @@ export async function createApp({ dev = false, authEnv = process.env, googleClie
             } else if (body.action === 'close') closeTrade(s, bars[s.cursor], body.tradeId);
             else if (body.action === 'cancel') cancelOrder(s,bars[s.cursor],body.tradeId);
             else if (body.action === 'breakeven') moveStopToBreakeven(s,bars[s.cursor],body.tradeId);
+            else if (body.action === 'restoreStop') restoreStop(s,bars[s.cursor],body.tradeId);
             else if (body.action === 'notes') s.notes = String(body.notes || '').slice(0,10000);
             else if(body.action==='metadata') {
               const name=String(body.name??s.name).trim();

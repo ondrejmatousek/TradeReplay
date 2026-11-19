@@ -306,7 +306,7 @@ function renderWorkspace() {
   volumes = chart.addSeries(HistogramSeries, { priceFormat: { type: 'volume' }, priceScaleId: 'volume' });
   volumes.priceScale().applyOptions({ scaleMargins: { top: 0.88, bottom: 0 }, visible: false });
   chart.subscribeCrosshairMove(param => { const b = param.seriesData.get(candles); if(b || lastChartBars.length) showOHLC(b || lastChartBars.at(-1)); });
-  pendingOrderControls=new PendingOrderControls({container,chart,series:candles,spec:currentSpec(),onCancel:id=>{stop();return safe(command({action:'cancel',tradeId:id}));},onClose:id=>{stop();return safe(command({action:'close',tradeId:id}));},onBreakeven:id=>{stop();return safe(command({action:'breakeven',tradeId:id}));},formatMoney:money});
+  pendingOrderControls=new PendingOrderControls({container,chart,series:candles,spec:currentSpec(),onCancel:id=>{stop();return safe(command({action:'cancel',tradeId:id}));},onClose:id=>{stop();return safe(command({action:'close',tradeId:id}));},onBreakeven:id=>{stop();return safe(command({action:'breakeven',tradeId:id}));},onRestoreStop:id=>{stop();return safe(command({action:'restoreStop',tradeId:id}));},formatMoney:money});
   editor = new ChartDrawings({ container,chart,series:candles,instrumentSpec:currentSpec(),drawings:session.drawings || [],
     onSelect:selectDrawing,onChange:saveDrawings,onHistory:()=>undoOrder.push('drawing'),onTool:toolChanged,onPlaceOrder:prepareDrawingOrder,onRender:()=>pendingOrderControls?.render(),onError:message=>toast(message,true) });
   drawingToolbar=mountDrawingToolbar({
@@ -564,12 +564,13 @@ function updateWorkspace(reset = false) {
   editor?.context(chartBars,session.timeframe);
   priceLines.forEach(line => candles.removePriceLine(line)); priceLines = [];
   const visibleOrders=session.trades.filter(t => ['open','pending'].includes(t.status)).slice(-4);
-  for (const t of visibleOrders) for (const [key,title,color] of [['entry','','#929eae'],['stop',t.status==='open'&&t.stop===t.entry?'SL · BE':'SL','#e77678'],['target','TP','#40b8a1']]) priceLines.push(candles.createPriceLine({ price: t[key], color, lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title }));
+  for (const t of visibleOrders) for (const [key,title,color] of [['entry','','#929eae'],['stop',t.status==='open'?'':'SL','#e77678'],['target','TP','#40b8a1']]) priceLines.push(candles.createPriceLine({ price: t[key], color, lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title }));
   // Open trades get a "Vstup" label with live P/L and × to close at the current price.
   pendingOrderControls?.setOrders(visibleOrders.map(t=>{
     if(t.status!=='open')return t;
     const exitQuote=t.side==='buy'?bar.close:bar.ask.close;
-    return {...t,livePnl:pnl(t,exitQuote,bar),canBreakeven:(t.side==='buy'?1:-1)*(exitQuote-t.entry)>0};
+    const dir=t.side==='buy'?1:-1;
+    return {...t,livePnl:pnl(t,exitQuote,bar),canBreakeven:dir*(exitQuote-t.entry)>0,canRestore:Number.isFinite(t.initialStop)&&dir*(exitQuote-t.initialStop)>0};
   }));
   document.querySelectorAll('[data-timeframe]').forEach(b => b.classList.toggle('selected', b.dataset.timeframe === session.timeframe));
   document.querySelector('#chart-label').textContent = ` · ${session.timeframe} · ${dataset.provider} · ${zoneLabel(displayZone)}`;
