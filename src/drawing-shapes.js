@@ -1,6 +1,7 @@
 // SVG rendering of the TradingView-like drawing tools (everything except Long/Short positions).
 // Every shape is anchored to market time/price; this file only projects those points to pixels.
 import { distanceText } from './instruments.js';
+import {fibLevels,fibSettings,fibLabel} from './fib-settings.js';
 
 export const DRAWING_NAMES={
   line:'Trendová čára',ray:'Paprsek',extended:'Prodloužená čára',horizontal:'Vodorovná čára',hray:'Vodorovný paprsek',
@@ -21,13 +22,9 @@ export const DEFAULT_COLORS={line:'#d9b17e',horizontal:'#d9b17e',hray:'#d9b17e',
   rectangle:'#759fd3',ellipse:'#c47fd5',triangle:'#e0a458',channel:'#5b9cf6',fib:'#9aa4b2',fibext:'#9aa4b2',text:'#e6edf5',
   arrowUp:'#26a69a',arrowDown:'#ef5350',priceLabel:'#5b9cf6',priceRange:'#5b9cf6',dateRange:'#5b9cf6',measure:'#5b9cf6'};
 
-// Fibonacci levels like TradingView's defaults. Retracement: 0 at the second point, 1 at the first.
-// Trend-based extension: levels are measured from the third point by the move first→second.
-const FIB_COLORS={0:'#787b86',0.236:'#f23645',0.382:'#ff9800',0.5:'#4caf50',0.618:'#089981',0.786:'#00bcd4',1:'#787b86',1.618:'#2962ff',2.618:'#f23645'};
-export function fibLevels(d){
-  if(d.kind==='fibext')return [0,0.382,0.618,1,1.618,2.618].map(level=>({level,price:d.price3+(d.endPrice-d.price)*level,color:FIB_COLORS[level]}));
-  return [0,0.236,0.382,0.5,0.618,0.786,1,1.618].map(level=>({level,price:d.endPrice+(d.price-d.endPrice)*level,color:FIB_COLORS[level]}));
-}
+// Fibonacci levels (TradingView-like defaults and settings) live in fib-settings.js.
+// Retracement: 0 at the second point, 1 at the first. Extension: measured from the third point.
+export {fibLevels};
 const span=seconds=>{
   const minutes=Math.round(Math.abs(seconds)/60),d=Math.floor(minutes/1440),h=Math.floor(minutes%1440/60),m=minutes%60;
   return [d&&`${d}d`,h&&`${h}h`,(m||(!d&&!h))&&`${m}m`].filter(Boolean).join(' ');
@@ -93,15 +90,23 @@ export function shapeMarkup(d,ctx){
       const pts=d.kind==='fib'?`${x},${y} ${endX},${y2}`:`${x},${y} ${endX},${y2}${has3?` ${x3},${y3}`:''}`;
       markup=`<polyline points="${pts}" fill="none" stroke="${color}" stroke-dasharray="4 4" pointer-events="none"/>`+hit(x,y,endX,y2)+(has3&&d.kind==='fibext'?hit(endX,y2,x3,y3):'');
       if(d.kind==='fib'||has3){
-        const from=d.kind==='fib'?left:x3,to=d.kind==='fib'?right:x3+Math.max(80,Math.abs(endX-x));
+        const s=fibSettings(d);
+        const baseFrom=d.kind==='fib'?left:x3,baseTo=d.kind==='fib'?right:x3+Math.max(80,Math.abs(endX-x));
+        const from=['left','both'].includes(s.extend)?0:baseFrom,to=['right','both'].includes(s.extend)?width:baseTo;
         const levels=fibLevels(d).map(l=>({...l,y:ctx.priceY(l.price)})).filter(l=>l.y!==null);
+        const alpha=Math.round(Math.max(0,Math.min(100,s.opacity))*2.55).toString(16).padStart(2,'0');
+        const dash=strokeAttrs({...d,color:'#000000'}).replace(/^stroke="#000000" style="[^"]*"/,'');
+        const font=Number(s.fontSize)||10,anchor={left:'start',center:'middle',right:'end'}[s.labelAlign]||'start';
+        const tx=anchor==='start'?baseFrom+4:anchor==='end'?baseTo-4:(baseFrom+baseTo)/2;
+        const dy={top:-4,middle:font*.35,bottom:font+3}[s.labelPosition]??-4;
         levels.forEach((l,i)=>{
           const next=levels[i+1];
-          if(next)markup+=`<rect x="${from}" y="${Math.min(l.y,next.y)}" width="${Math.max(1,to-from)}" height="${Math.abs(next.y-l.y)}" fill="${l.color}14" pointer-events="none"/>`;
-          markup+=`<line x1="${from}" x2="${to}" y1="${l.y}" y2="${l.y}" stroke="${l.color}" style="stroke-width:${d.width||1}" pointer-events="none"/>`+hit(from,l.y,to,l.y);
-          markup+=label(from+4,l.y-4,`${l.level} (${l.price.toFixed(prec)})`,l.color);
+          if(next&&s.background)markup+=`<rect x="${from}" y="${Math.min(l.y,next.y)}" width="${Math.max(1,to-from)}" height="${Math.abs(next.y-l.y)}" fill="${l.color}${alpha}" pointer-events="none"/>`;
+          markup+=`<line x1="${from}" x2="${to}" y1="${l.y}" y2="${l.y}" stroke="${l.color}" style="stroke-width:${d.width||1}"${dash} pointer-events="none"/>`+hit(from,l.y,to,l.y);
+          const text=fibLabel(l.level,l.price,s,prec);
+          if(text)markup+=`<text x="${tx}" y="${l.y+dy}" fill="${l.color}" text-anchor="${anchor}" class="drawing-label" style="font-size:${font}px">${esc(text)}</text>`;
         });
-        settings=[to,Math.min(...levels.map(l=>l.y),top)];
+        settings=[baseTo,Math.min(...levels.map(l=>l.y),top)];
       }
       two();if(has3)handles.push([x3,y3,'third']);break;
     }

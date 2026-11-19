@@ -720,3 +720,11 @@ html.theme-light .chart-light .drawing-settings-button {background:#fff;color:#3
 }
 html.theme-light .chart-light .cot-history-button {color:#2962ff
 }
+html.theme-light .fib-level input[type=checkbox] {accent-color:#ba7b30
+}
+html.theme-light .fib-level input[type=number],html.theme-light .fib-level input[type=color] {border:1px solid #bec7d5;background:#f5f7f9;color:#426694
+}
+html.theme-light .object-settings-pair select {border:1px solid #bec7d5;background:#f5f7f9;color:#426694
+}
+html.theme-light .object-settings-row input[type=range] {accent-color:#0039d5
+}

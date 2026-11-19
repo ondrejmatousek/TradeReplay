@@ -5,6 +5,7 @@ import { validateDrawings,drawingStyle,pointCount } from './drawing-model.js';
 import { shapeMarkup,DEFAULT_COLORS,strokeAttrs,TOOL_PRESETS,drawingName } from './drawing-shapes.js';
 export { DEFAULT_COLORS,strokeAttrs };
 import { openObjectSettings } from './settings-dialog.js';
+import { fibSettings,FIB_OPTIONS } from './fib-settings.js';
 
 const svgNS = 'http://www.w3.org/2000/svg';
 
@@ -142,6 +143,20 @@ export class ChartDrawings {
     if(d.kind==='line')style.push(
       {key:'extend',label:'Prodloužit',type:'select',options:[['none','Neprodlužovat'],['left','Doleva'],['right','Doprava'],['both','Oběma směry']]},
       {key:'middlePoint',label:'Střední bod',type:'checkbox'});
+    const isFib=d.kind==='fib'||d.kind==='fibext';
+    if(isFib){
+      style[0].label='Barva spojnice';style[1].label='Tloušťka úrovní';style[2].label='Styl úrovní';
+      style.push(
+        {key:'extend',label:'Prodloužit',type:'select',options:[['none','Neprodlužovat'],['left','Doleva'],['right','Doprava'],['both','Oběma směry']]},
+        {key:'levels',type:'fibLevels'},
+        {key:'useOneColor',colorKey:'oneColor',label:'Jedna barva',type:'checkColor'},
+        {key:'background',rangeKey:'opacity',label:'Pozadí',type:'checkRange'},
+        {key:'reverse',label:'Obrátit',type:'checkbox'},
+        {key:'showPrices',label:'Ceny',type:'checkbox'},
+        {key:'showLevels',label:'Úrovně',type:'select',options:[['values','Hodnoty'],['percent','Procenta'],['hidden','Skryté']]},
+        {keys:['labelAlign','labelPosition'],label:'Popisky',type:'selectPair',options:[[['left','Vlevo'],['center','Uprostřed'],['right','Vpravo']],[['top','Nad čarou'],['middle','Na čáře'],['bottom','Pod čarou']]]},
+        {key:'fontSize',label:'Velikost písma',type:'select',options:FIB_OPTIONS.fontSize.map(n=>[n,String(n)])});
+    }
     if(!['vertical','dateRange'].includes(d.kind))style.push({key:'axisLabel',label:pointCount(d.kind)>1?'Ceny na cenové ose':'Cena na cenové ose',type:'checkbox'});
     if(d.kind==='line')style.push({label:'Info',type:'heading'},
       {key:'stats',label:'Statistiky',type:'select',options:[['hidden','Skryté'],['compact','Kompaktní'],['values','Hodnoty']]},
@@ -154,17 +169,18 @@ export class ChartDrawings {
       :[price('price','Cena 1'),time('time','Čas 1 (UTC)'),price('endPrice','Cena 2'),time('endTime','Čas 2 (UTC)'),
         ...(pointCount(d.kind)===3?[price('price3','Cena 3'),time('time3','Čas 3 (UTC)')]:[])];
     const original=structuredClone(d);
-    const values={width:1,lineStyle:'solid',extend:'none',stats:'hidden',statsPosition:'right',...original,color:original.color||DEFAULT_COLORS[d.kind],axisLabel:!!original.axisLabel,middlePoint:!!original.middlePoint,alwaysStats:!!original.alwaysStats};
+    const values={width:1,lineStyle:'solid',extend:'none',stats:'hidden',statsPosition:'right',...(isFib?fibSettings(original):{}),...original,color:original.color||DEFAULT_COLORS[d.kind],axisLabel:!!original.axisLabel,middlePoint:!!original.middlePoint,alwaysStats:!!original.alwaysStats};
+    if(isFib){values.levels=structuredClone(fibSettings(original).levels);values.useOneColor=!!original.oneColor;values.oneColor=original.oneColor||'#2962ff';}
     const build=v=>{
       const next={id:d.id,kind:d.kind,...(d.side?{side:d.side}:{})};
       for(const key of ['time','endTime','time3','entry','stop','target','price','endPrice','price3'])if(key in original)next[key]=key.includes('ime')?v[key]:this.roundPrice(v[key]);
       if(d.kind==='text')next.text=v.text;
       if(v.axisLabel)next.axisLabel=true;
-      Object.assign(next,drawingStyle({...v,kind:d.kind,width:Number(v.width)}));
+      Object.assign(next,drawingStyle({...v,kind:d.kind,width:Number(v.width),...(isFib?{oneColor:v.useOneColor?v.oneColor:null,fontSize:Number(v.fontSize)}:{})}));
       return validateDrawings([next])[0];
     };
     const replace=next=>{for(const key of Object.keys(d))delete d[key];Object.assign(d,next);this.onSelect?.(d);this.render();};
-    openObjectSettings({title:drawingName(d),tabs:[...(style.length?[{label:'Styl',fields:style}]:[]),{label:'Souřadnice',fields:coordinates}],values,
+    openObjectSettings({title:drawingName(d),wide:isFib,tabs:[...(style.length?[{label:'Styl',fields:style}]:[]),{label:'Souřadnice',fields:coordinates}],values,
       onPreview:v=>replace(build(v)),
       onCancel:()=>replace(structuredClone(original)),
       onApply:v=>{replace(build(v));this.commit();}});

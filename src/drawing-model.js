@@ -1,3 +1,4 @@
+import {fibStyle} from './fib-settings.js';
 // Drawing kinds and how many chart points (time+price) each one is anchored to.
 export const ONE_POINT=['horizontal','hray','vertical','cross','text','arrowUp','arrowDown','priceLabel'];
 export const THREE_POINT=['channel','fibext','triangle'];
@@ -46,6 +47,7 @@ export function drawingStyle(d) {
   if (typeof d.color === 'string' && /^#[0-9a-f]{6}$/i.test(d.color)) style.color = d.color.toLowerCase();
   if (Number.isInteger(d.width) && d.width >= 1 && d.width <= 4) style.width = d.width;
   if (STYLE_CHOICES.lineStyle.includes(d.lineStyle) && d.lineStyle !== 'solid') style.lineStyle = d.lineStyle;
+  if (d.kind === 'fib' || d.kind === 'fibext') return {...style,...fibStyle(d)};
   if (d.kind !== 'line') return style;
   for (const key of ['extend','stats','statsPosition'])
     if (STYLE_CHOICES[key].includes(d[key]) && d[key] !== STYLE_CHOICES[key][0]) style[key] = d[key];

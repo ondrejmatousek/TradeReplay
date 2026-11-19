@@ -341,3 +341,15 @@ dialog.object-settings label{margin:0;line-height:1.3;color:#d5dfeb}
 .chart-light .position-labels text:nth-child(3){fill:#1e2530}
 .chart-light .drawing-settings-button{background:#fff;color:#3c4656;border-color:#c9d0da}
 .chart-light .cot-history-button{color:#2962ff}
+dialog.object-settings.wide{width:min(560px,calc(100vw - 32px))}
+.fib-levels{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 18px}
+.fib-level{display:grid;grid-template-columns:18px minmax(0,1fr) 34px;align-items:center;gap:8px}
+.fib-level input[type=checkbox]{width:17px;height:17px;margin:0;accent-color:#d9a76b}
+.fib-level input[type=number],.fib-level input[type=color]{width:100%;min-height:32px;box-sizing:border-box;border-radius:7px;border:1px solid #394658;background:#141a22;color:#e2e9f2;padding:4px 8px;font:inherit;font-size:13px}
+.fib-level input[type=color]{padding:3px;cursor:pointer}
+.fib-level:has(input[type=checkbox]:not(:checked)) input[type=number]{opacity:.5}
+.object-settings-pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.object-settings-pair select{width:100%;min-height:34px;box-sizing:border-box;border-radius:7px;border:1px solid #394658;background:#141a22;color:#e2e9f2;padding:5px 9px;font:inherit}
+.object-settings-row input[type=range]{width:100%;accent-color:#2962ff}
+dialog.object-settings.wide .object-settings-row{grid-template-columns:1fr 280px}
+@media(max-width:600px){.fib-levels{grid-template-columns:1fr}dialog.object-settings.wide .object-settings-row{grid-template-columns:1fr}}
