@@ -596,6 +596,14 @@ html.theme-light .open-trade-label {background:#83d6c6;border-color:#388272
 }
 html.theme-light .open-trade-label.negative {background:#853a3e;border-color:#af3c44
 }
+html.theme-light .breakeven-button {border:1px solid #af3c44;background:#853a3e;color:#0f0f0f;box-shadow:0 1px 4px #0000000f
+}
+html.theme-light .breakeven-button:hover {background:#a0373f
+}
+html.theme-light .breakeven-button:focus-visible {outline:2px solid #0f0f0f
+}
+html.theme-light .breakeven-button[aria-disabled=true]:hover {background:#853a3e
+}
 html.theme-light .template-favorite {border:1px solid #abb3c2;color:#232c39
 }
 html.theme-light .template-favorite:hover {border-color:#165dff;color:#0f0f0f;background:#cbd7eb

@@ -1,5 +1,5 @@
 // Builds the "export for AI" content of a session: Markdown report, JSON data and README.
-import {aggregate,bucketStart} from './engine.js';
+import {aggregate,bucketStart,tradeOutcome,OUTCOME_LABELS} from './engine.js';
 // Pure functions without DOM; chart images are produced separately (trade-snapshots.js).
 const SIDES={buy:'LONG',sell:'SHORT'};
 export const EXPORT_FILTERS={all:'Všechny uzavřené obchody',losses:'Jen ztrátové',wins:'Jen ziskové'};
@@ -36,7 +36,7 @@ export const imageNames=(no,images)=>{
 };
 
 export function tradeRecord({trade:t,no},{precision=5,zone='UTC',images='both'}={}){
-  const entry=t.entry,risk=Math.abs(entry-t.stop),reward=Math.abs(t.target-entry);
+  const entry=t.entry,risk=Math.abs(entry-(t.initialStop??t.stop)),reward=Math.abs(t.target-entry);
   const rMultiple=Number.isFinite(t.plannedRisk)&&t.plannedRisk>0?t.pnl/t.plannedRisk:null;
   const names=imageNames(no,images);
   return {
@@ -44,8 +44,8 @@ export function tradeRecord({trade:t,no},{precision=5,zone='UTC',images='both'}=
     placedAt:iso(t.placedAt??t.openedAt),openedAt:iso(t.openedAt),closedAt:iso(t.closedAt),
     placedAtLocal:formatTime(t.placedAt??t.openedAt,zone),openedAtLocal:formatTime(t.openedAt,zone),closedAtLocal:formatTime(t.closedAt,zone),
     durationMinutes:Number.isFinite(t.closedAt-t.openedAt)?Math.round((t.closedAt-t.openedAt)/60):null,
-    requestedEntry:round(t.requestedEntry??entry,precision),entry:round(entry,precision),stopLoss:round(t.stop,precision),takeProfit:round(t.target,precision),exit:round(t.exit,precision),
-    exitReason:t.reason||null,lots:t.lots,
+    requestedEntry:round(t.requestedEntry??entry,precision),entry:round(entry,precision),stopLoss:round(t.stop,precision),initialStopLoss:round(t.initialStop??t.stop,precision),takeProfit:round(t.target,precision),exit:round(t.exit,precision),
+    exitReason:t.reason||null,exitType:tradeOutcome(t),lots:t.lots,
     plannedRiskUsd:round(t.plannedRisk,2),plannedRewardUsd:round(t.plannedReward,2),plannedRiskReward:risk>0?round(reward/risk,2):null,
     pnlUsd:round(t.pnl,2),rMultiple:round(rMultiple,2),result:t.pnl>0?'win':t.pnl<0?'loss':'breakeven',
     entryImageApproximate:!Number.isFinite(t.placedAt)&&t.type==='limit',
@@ -63,7 +63,7 @@ export function buildExportJson({session,instrumentLabel,datasetLabel,timeframe,
     format:'tradereplay-ai-export',version:1,
     session:{name:session.name,description:session.description||'',notes:session.notes||'',instrument:instrumentLabel,dataset:datasetLabel,
       chartTimeframe:timeframe,timeZone:zone,initialBalanceUsd:session.initialBalance},
-    statistics:{closedTrades:analytics.closed.length,wins:analytics.wins,losses:analytics.losses,breakeven:analytics.breakeven,
+    statistics:{closedTrades:analytics.closed.length,wins:analytics.wins,losses:analytics.losses,breakeven:analytics.breakeven,exits:analytics.exits??null,
       winRatePercent:round(analytics.winRate,2),payoff:round(analytics.payoff,2),profitFactor:round(analytics.profitFactor,2),
       netProfitUsd:round(analytics.profit,2),balanceUsd:round(analytics.balance,2),maxDrawdownUsd:round(analytics.drawdown,2),maxDrawdownPercent:round(analytics.drawdownPercent,2)},
     export:{filter:options.filter,limit:options.limit||null,images:options.images,tradeCount:records.length},
@@ -80,15 +80,17 @@ function tradeSection(r){
     `| Položka | Hodnota |`,`|---|---|`,
     `| Typ příkazu | ${md(r.orderType)} |`,
     `| Vstup | ${r.requestedEntry??'—'} |`,
-    `| Stop-loss | ${r.stopLoss??'—'} |`,`| Take-profit | ${r.takeProfit??'—'} |`,
+    `| Stop-loss | ${r.initialStopLoss??'—'} |`,`| Take-profit | ${r.takeProfit??'—'} |`,
     `| Objem | ${r.lots??'—'} |`,
     r.plannedRiskUsd===null?`| Plánovaný poměr RR | 1:${fixed(r.plannedRiskReward)} |`:`| Plánované riziko / zisk | ${money(r.plannedRiskUsd)} / ${money(r.plannedRewardUsd)} · RR 1:${fixed(r.plannedRiskReward)} |`,
   ];
   if(r.entryImageApproximate)lines.push('','> Čas zadání příkazu není uložen; obrázek vstupu končí před plněním příkazu.');
   if(r.images.entry)lines.push('',`![Obchod ${r.no} – situace při vstupu](${r.images.entry})`);
   lines.push('','### Výsledek','',`| Položka | Hodnota |`,`|---|---|`,
+    ...(r.initialStopLoss!==r.stopLoss?[`| Stop-loss během obchodu | posunut na vstup (${r.stopLoss}) |`]:[]),
     `| Vstup (plnění) | ${r.entry??'—'} · ${r.openedAtLocal} |`,
     `| Výstup | ${r.exit??'—'} (${md(r.exitReason||'—')}) · ${r.closedAtLocal} |`,
+    `| Typ výsledku | ${OUTCOME_LABELS[r.exitType]||'—'} |`,
     `| Výsledek | ${pnl} |`,
     `| Délka obchodu | ${r.durationMinutes===null?'—':formatDuration(r.durationMinutes*60)} |`);
   if(r.images.result)lines.push('',`![Obchod ${r.no} – průběh a výsledek](${r.images.result})`);
@@ -103,7 +105,7 @@ export function buildReport({session,instrumentLabel,datasetLabel,timeframe,zone
     `- Instrument: ${md(instrumentLabel)} · dataset ${md(datasetLabel)}`,
     `- Timeframe grafu na obrázcích: ${timeframe}`,
     `- Počáteční zůstatek: ${money(session.initialBalance)} · konečný zůstatek: ${money(a.balance)} · čistý výsledek: ${money(a.profit)}`,
-    `- Uzavřené obchody: ${a.closed.length} (zisk ${a.wins} / ztráta ${a.losses} / nula ${a.breakeven}) · úspěšnost ${a.winRate===null?'—':fixed(a.winRate)+' %'}`,
+    `- Uzavřené obchody: ${a.closed.length} (zisk ${a.wins} / ztráta ${a.losses} / breakeven ${a.breakeven}${a.exits?` · uzavřeno SL ${a.exits.stop} / BE ${a.exits.breakeven} / TP ${a.exits.target} / ručně ${a.exits.manual}`:''}) · úspěšnost ${a.winRate===null?'—':fixed(a.winRate)+' %'}`,
     `- Průměrný zisk / průměrná ztráta: ${fixed(a.payoff)} · profit factor: ${fixed(a.profitFactor)}`,
     `- Max. drawdown zůstatku: ${money(a.drawdown)} (${fixed(a.drawdownPercent)} %)`,
     `- Obchodů v exportu: ${records.length} (${EXPORT_FILTERS[options.filter]||options.filter}${options.limit?`, posledních ${options.limit}`:''})`,

@@ -39,19 +39,21 @@ async function renderOne({bars,trade,no,cursor,timeframe,spec,zone,theme,session
       priceFormat:{type:'price',precision:spec.precision,minMove:spec.tickSize},lastValueVisible:false,priceLineVisible:false,
       // Keep entry, SL, TP (and exit) inside the price scale even when candles do not reach them.
       autoscaleInfoProvider:original=>{
-        const levels=[trade.requestedEntry??trade.entry,trade.stop,trade.target,mode==='result'?trade.exit:NaN].filter(Number.isFinite);
+        const levels=[trade.requestedEntry??trade.entry,trade.initialStop??trade.stop,trade.target,mode==='result'?trade.exit:NaN].filter(Number.isFinite);
         const base=original()?.priceRange;if(!levels.length)return original();
         return {priceRange:{minValue:Math.min(...levels,base?.minValue??Infinity),maxValue:Math.max(...levels,base?.maxValue??-Infinity)}};
       }});
     series.setData(candles);
     const line=(price,color,title,style=LineStyle.Solid)=>Number.isFinite(price)&&series.createPriceLine({price,color,title,lineWidth:2,lineStyle:style,axisLabelVisible:true});
     line(trade.requestedEntry??trade.entry,COLORS.entry,'Vstup');
-    line(trade.stop,COLORS.stop,'SL',LineStyle.Dashed);
+    // The plan shows the original stop; a stop later moved to entry is marked in the result image.
+    line(trade.initialStop??trade.stop,COLORS.stop,'SL',LineStyle.Dashed);
     line(trade.target,COLORS.target,'TP',LineStyle.Dashed);
     const buy=trade.side==='buy',markers=[];
     const at=time=>candles.length?bucketStart(time-1,tf):null;
     if(mode==='result'){
       line(trade.exit,COLORS.exit,'Výstup',LineStyle.Dotted);
+      if(Number.isFinite(trade.initialStop)&&trade.stop!==trade.initialStop)line(trade.stop,COLORS.stop,'SL → BE',LineStyle.Dotted);
       if(Number.isFinite(trade.openedAt))markers.push({time:at(trade.openedAt),position:buy?'belowBar':'aboveBar',color:COLORS.entry,shape:buy?'arrowUp':'arrowDown',text:'Vstup'});
       if(Number.isFinite(trade.closedAt))markers.push({time:at(trade.closedAt),position:buy?'aboveBar':'belowBar',color:COLORS.exit,shape:'circle',text:'Výstup'});
     }

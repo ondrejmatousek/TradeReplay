@@ -1,3 +1,4 @@
+import {tradeOutcome} from './engine.js';
 // Statistics use exit time in the selected display timezone. Open/cancelled orders
 // never enter realized performance; break-even trades remain in the denominator.
 export function sessionAnalytics(session, snapshot, zone='Europe/Prague') {
@@ -12,12 +13,17 @@ export function sessionAnalytics(session, snapshot, zone='Europe/Prague') {
     const m=months.get(month)||{key:month,profit:0,loss:0};if(t.pnl>=0)m.profit+=t.pnl;else m.loss+=t.pnl;months.set(month,m);
   }
   if(curve.at(-1).time<snapshot.currentTime)curve.push({time:snapshot.currentTime,value:cash});
-  const wins=closed.filter(t=>t.pnl>0),losses=closed.filter(t=>t.pnl<0),grossProfit=wins.reduce((s,t)=>s+t.pnl,0),grossLoss=-losses.reduce((s,t)=>s+t.pnl,0);
+  // Win / loss / breakeven follow the realized P/L (a stop at entry closes at exactly 0); a gap through
+  // a breakeven stop is a real loss. How the trade was closed is counted separately in `exits`.
+  const outcome=t=>t.pnl===0?'breakeven':t.pnl>0?'win':'loss';
+  const wins=closed.filter(t=>outcome(t)==='win'),losses=closed.filter(t=>outcome(t)==='loss');
+  const grossProfit=closed.reduce((s,t)=>s+Math.max(0,t.pnl),0),grossLoss=-closed.reduce((s,t)=>s+Math.min(0,t.pnl),0);
+  const exits={stop:0,breakeven:0,target:0,manual:0};for(const t of closed)exits[tradeOutcome(t)]++;
   const today=day(snapshot.currentTime),thisWeek=week(today),thisMonth=today.slice(0,7);
   const daily=[...days].sort(([a],[b])=>a.localeCompare(b)).map(([key,value])=>({key,value}));
   return {closed,curve,daily,monthly:[...months.values()].sort((a,b)=>a.key.localeCompare(b.key)),balance:cash,equity:cash+(snapshot.floating||0),profit:cash-session.initialBalance,
     wins:wins.length,losses:losses.length,breakeven:closed.length-wins.length-losses.length,winRate:closed.length?wins.length/closed.length*100:null,
-    payoff:wins.length&&losses.length?(grossProfit/wins.length)/(grossLoss/losses.length):null,profitFactor:grossLoss?grossProfit/grossLoss:null,drawdown,drawdownPercent,
+    exits,payoff:wins.length&&losses.length?(wins.reduce((s,t)=>s+t.pnl,0)/wins.length)/(-losses.reduce((s,t)=>s+t.pnl,0)/losses.length):null,profitFactor:grossLoss?grossProfit/grossLoss:null,drawdown,drawdownPercent,
     dayProfit:days.get(today)||0,weekProfit:daily.filter(d=>week(d.key)===thisWeek).reduce((n,d)=>n+d.value,0),monthProfit:daily.filter(d=>d.key.startsWith(thisMonth)).reduce((n,d)=>n+d.value,0),
     open:session.trades.filter(t=>t.status==='open').length,pending:session.trades.filter(t=>t.status==='pending').length};
 }

@@ -306,7 +306,7 @@ function renderWorkspace() {
   volumes = chart.addSeries(HistogramSeries, { priceFormat: { type: 'volume' }, priceScaleId: 'volume' });
   volumes.priceScale().applyOptions({ scaleMargins: { top: 0.88, bottom: 0 }, visible: false });
   chart.subscribeCrosshairMove(param => { const b = param.seriesData.get(candles); if(b || lastChartBars.length) showOHLC(b || lastChartBars.at(-1)); });
-  pendingOrderControls=new PendingOrderControls({container,chart,series:candles,spec:currentSpec(),onCancel:id=>{stop();return safe(command({action:'cancel',tradeId:id}));},onClose:id=>{stop();return safe(command({action:'close',tradeId:id}));},formatMoney:money});
+  pendingOrderControls=new PendingOrderControls({container,chart,series:candles,spec:currentSpec(),onCancel:id=>{stop();return safe(command({action:'cancel',tradeId:id}));},onClose:id=>{stop();return safe(command({action:'close',tradeId:id}));},onBreakeven:id=>{stop();return safe(command({action:'breakeven',tradeId:id}));},formatMoney:money});
   editor = new ChartDrawings({ container,chart,series:candles,instrumentSpec:currentSpec(),drawings:session.drawings || [],
     onSelect:selectDrawing,onChange:saveDrawings,onHistory:()=>undoOrder.push('drawing'),onTool:toolChanged,onPlaceOrder:prepareDrawingOrder,onRender:()=>pendingOrderControls?.render(),onError:message=>toast(message,true) });
   drawingToolbar=mountDrawingToolbar({
@@ -564,9 +564,13 @@ function updateWorkspace(reset = false) {
   editor?.context(chartBars,session.timeframe);
   priceLines.forEach(line => candles.removePriceLine(line)); priceLines = [];
   const visibleOrders=session.trades.filter(t => ['open','pending'].includes(t.status)).slice(-4);
-  for (const t of visibleOrders) for (const [key,title,color] of [['entry','','#929eae'],['stop','SL','#e77678'],['target','TP','#40b8a1']]) priceLines.push(candles.createPriceLine({ price: t[key], color, lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title }));
+  for (const t of visibleOrders) for (const [key,title,color] of [['entry','','#929eae'],['stop',t.status==='open'&&t.stop===t.entry?'SL · BE':'SL','#e77678'],['target','TP','#40b8a1']]) priceLines.push(candles.createPriceLine({ price: t[key], color, lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title }));
   // Open trades get a "Vstup" label with live P/L and × to close at the current price.
-  pendingOrderControls?.setOrders(visibleOrders.map(t=>t.status==='open'?{...t,livePnl:pnl(t,t.side==='buy'?bar.close:bar.ask.close,bar)}:t));
+  pendingOrderControls?.setOrders(visibleOrders.map(t=>{
+    if(t.status!=='open')return t;
+    const exitQuote=t.side==='buy'?bar.close:bar.ask.close;
+    return {...t,livePnl:pnl(t,exitQuote,bar),canBreakeven:(t.side==='buy'?1:-1)*(exitQuote-t.entry)>0};
+  }));
   document.querySelectorAll('[data-timeframe]').forEach(b => b.classList.toggle('selected', b.dataset.timeframe === session.timeframe));
   document.querySelector('#chart-label').textContent = ` · ${session.timeframe} · ${dataset.provider} · ${zoneLabel(displayZone)}`;
   document.querySelector('#replay-zone-label').textContent=`ČAS REPLAYE · ${zoneLabel(displayZone)}`;
@@ -599,7 +603,7 @@ function updateWorkspace(reset = false) {
   document.querySelector('#trade-rows').innerHTML = session.trades.length ? [...session.trades].reverse().map(t => {
     const value=t.status==='closed'?t.pnl:t.status==='open'?pnl(t,t.side==='buy'?bar.close:bar.ask.close,bar):null;
     const state=t.status==='open'?`<button class="close-trade" data-action="close" data-id="${t.id}">Uzavřít</button>`:t.status==='pending'?`<span class="badge pending">Čeká na cenu</span> <button class="close-trade" data-action="cancel" data-id="${t.id}">Zrušit</button>`:`<span class="muted">${t.status==='cancelled'?'Zrušený':'Uzavřený'}</span>`;
-    return `<tr><td><span class="side-tag ${t.side}">${t.side.toUpperCase()}</span><span>${(t.type||'market').toUpperCase()} · ${qtyText(t.lots,t.instrumentId)}</span></td><td>${t.openedAt?workspaceTime(t.openedAt):'—'}${!t.openedAt?`<small>Zadáno ${workspaceTime(t.placedAt)}</small>`:''}</td><td class="numeric">${price(t.entry)}${t.riskBudget?`<small>Riziko ${money(t.plannedRisk)} / ${money(t.riskBudget)}</small>`:''}</td><td class="numeric"><span class="negative">${price(t.stop)}</span> / <span class="positive">${price(t.target)}</span></td><td>${t.status==='closed'?`<span class="numeric">${price(t.exit)}</span><small>${esc(t.reason)} · ${workspaceTime(t.closedAt)}</small>`:'—'}</td><td class="numeric ${value!==null?(value>=0?'positive':'negative'):''}">${value===null?'—':money(value)}</td><td>${state}</td></tr>`;
+    return `<tr><td><span class="side-tag ${t.side}">${t.side.toUpperCase()}</span><span>${(t.type||'market').toUpperCase()} · ${qtyText(t.lots,t.instrumentId)}</span></td><td>${t.openedAt?workspaceTime(t.openedAt):'—'}${!t.openedAt?`<small>Zadáno ${workspaceTime(t.placedAt)}</small>`:''}</td><td class="numeric">${price(t.entry)}${t.riskBudget?`<small>Riziko ${money(t.plannedRisk)} / ${money(t.riskBudget)}</small>`:''}</td><td class="numeric"><span class="negative">${Number.isFinite(t.initialStop)&&t.initialStop!==t.stop?`${price(t.initialStop)} → BE `:''}${price(t.stop)}</span> / <span class="positive">${price(t.target)}</span></td><td>${t.status==='closed'?`<span class="numeric">${price(t.exit)}</span><small>${esc(t.reason)} · ${workspaceTime(t.closedAt)}</small>`:'—'}</td><td class="numeric ${value!==null?(value>=0?'positive':'negative'):''}">${value===null?'—':money(value)}</td><td>${state}</td></tr>`;
   }).join('') : `<tr><td colspan="7"><div class="journal-empty">${icon('book')} Zakresli plán nebo zadej první Market / Limit příkaz.</div></td></tr>`;
   document.querySelectorAll('.close-trade').forEach(b=>b.onclick=()=>{stop();safe(command({action:b.dataset.action,tradeId:b.dataset.id}));});
   riskPreview();renderDrawingList();

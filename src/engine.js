@@ -116,6 +116,27 @@ export function closeTrade(session, bar, id) {
   finishTrade(trade, trade.side === 'buy' ? bar.close : bar.ask.close, bar.time + 60, 'Ruční uzavření',bar);
 }
 
+// Moves the stop-loss of an open trade to its fill price. Allowed only while the trade is in profit,
+// so the new stop is on the correct side of the current exit quote.
+export function moveStopToBreakeven(session, bar, id) {
+  const trade = session.trades.find(t => t.id === id && t.status === 'open');
+  if (!trade) throw new Error('Otevřený obchod neexistuje.');
+  if (trade.stop === trade.entry) throw new Error('Stop-loss už je na ceně vstupu.');
+  const direction = trade.side === 'buy' ? 1 : -1, exitQuote = trade.side === 'buy' ? bar.close : bar.ask.close;
+  if (direction*(exitQuote-trade.entry) <= 0) throw new Error('Breakeven jde nastavit, až je obchod v zisku.');
+  Object.assign(trade,{ initialStop:trade.initialStop ?? trade.stop, stop:trade.entry, breakevenAt:bar.time+60 });
+}
+
+/** Result type of a closed trade: 'stop' | 'breakeven' | 'target' | 'manual'. */
+export function tradeOutcome(trade) {
+  const reason = String(trade.reason || '');
+  if (/^(Breakeven|BE)\b/.test(reason)) return 'breakeven';
+  if (/^(Stop-loss|SL)\b/.test(reason)) return 'stop';
+  if (/^(Take-profit|TP)\b/.test(reason)) return 'target';
+  return 'manual';
+}
+export const OUTCOME_LABELS = { stop:'Stop-loss', breakeven:'Breakeven', target:'Take-profit', manual:'Ruční uzavření' };
+
 export function cancelOrder(session, bar, id) {
   const trade = session.trades.find(t => t.id === id && t.status === 'pending');
   if (!trade) throw new Error('Čekající příkaz neexistuje.');
@@ -143,10 +164,11 @@ export function processBar(session, bar) {
       if (buy ? q.low <= t.stop : q.high >= t.stop) finishTrade(t,t.stop,bar.time+60,'Stop-loss · minuta vstupu',bar);
       continue;
     }
-    if (buy ? q.open <= t.stop : q.open >= t.stop) finishTrade(t, q.open, bar.time + 60, 'SL · gap',bar);
+    const atEntry = t.stop === t.entry;
+    if (buy ? q.open <= t.stop : q.open >= t.stop) finishTrade(t, q.open, bar.time + 60, atEntry ? 'BE · gap' : 'SL · gap',bar);
     else if (buy ? q.open >= t.target : q.open <= t.target) finishTrade(t, q.open, bar.time + 60, 'TP · gap',bar);
     // Intraminute sequence is unknown: when both are hit, take the conservative SL.
-    else if (buy ? q.low <= t.stop : q.high >= t.stop) finishTrade(t, t.stop, bar.time + 60, 'Stop-loss',bar);
+    else if (buy ? q.low <= t.stop : q.high >= t.stop) finishTrade(t, t.stop, bar.time + 60, atEntry ? 'Breakeven' : 'Stop-loss',bar);
     else if (buy ? q.high >= t.target : q.low <= t.target) finishTrade(t, t.target, bar.time + 60, 'Take-profit',bar);
   }
 }
