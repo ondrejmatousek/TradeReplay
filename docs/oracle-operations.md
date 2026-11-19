@@ -96,3 +96,5 @@ Kód se aktualizuje bez zásahu do `data/` a `deploy/production.env`: před nahr
 18. 11. 2026: karta Denní výkonnost v detailu session s užšími sloupci a bez horizontálního scrollu; zálohy `code-20261118T063842Z.tgz` a `backup-20261118T063842Z.sqlite`.
 
 18. 11. 2026: Export pro AI v detailu session (ZIP s reportem, JSON a obrázky obchodů); zálohy `code-20261118T130213Z.tgz` a `backup-20261118T130213Z.sqlite`.
+
+19. 11. 2026: nastavení Fibonacci retracement / extension jako v TradingView (24 úrovní, prodloužení, pozadí, obrácení, popisky, písmo); zálohy `code-20261119T084731Z.tgz` a `backup-20261119T084731Z.sqlite`.
