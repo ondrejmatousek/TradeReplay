@@ -100,3 +100,5 @@ Kód se aktualizuje bez zásahu do `data/` a `deploy/production.env`: před nahr
 19. 11. 2026: nastavení Fibonacci retracement / extension jako v TradingView (24 úrovní, prodloužení, pozadí, obrácení, popisky, písmo); zálohy `code-20261119T084731Z.tgz` a `backup-20261119T084731Z.sqlite`.
 
 19. 11. 2026: tlačítko BE na lince SL otevřeného obchodu (posun SL na vstup) a výsledek obchodu Breakeven ve statistikách a exportu; zálohy `code-20261119T152632Z.tgz` a `backup-20261119T152632Z.sqlite`.
+
+19. 11. 2026: štítek SL | BE vedle sebe na lince SL a tlačítko Zpět pro vrácení SL z breakevenu na původní cenu; zálohy `code-20261119T153410Z.tgz` a `backup-20261119T153410Z.sqlite`.
