@@ -50,8 +50,6 @@ services:
     environment:
       DOMAIN: ${DOMAIN:?Set DOMAIN}
       TRADESTATS_DOMAIN: ${TRADESTATS_DOMAIN:?Set TRADESTATS_DOMAIN}
-      TRADESTATS_USER: ${TRADESTATS_USER:?Set TRADESTATS_USER}
-      TRADESTATS_PASSWORD_HASH: ${TRADESTATS_PASSWORD_HASH:?Set TRADESTATS_PASSWORD_HASH (caddy hash-password)}
     volumes:
       - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
