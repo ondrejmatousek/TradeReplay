@@ -25,9 +25,17 @@ Trvalá databáze a datasetové soubory jsou v `/srv/tradereplay/data`. Data nej
 
 Oracle firewall i systémový firewall povolují pro web TCP 80/443. SSH používá TCP 22. Aplikace nevystavuje port 4173 veřejně. Bezplatná DNS adresa obsahuje IP serveru; při změně veřejné IP je potřeba upravit adresu v `deploy/production.env` a přístupovou adresu uživatelů.
 
+## Sdílené úložiště svíček a TradeStats
+
+Od 20. 11. 2026 TradeReplay čte svíčky ze společného úložiště `/srv/marketdata` (MarketData: `catalog.sqlite`, `datasets/`, `raw/`, vlastník uid 1000), připojeného do kontejneru jako `/app/market` (`MARKET_DIR`, `MARKET_DATA_DIR` v `production.env`). Původních 405 datasetů bylo do úložiště hardlinkováno (bez místa navíc), datasety všech sessions jsou připnuté. Původní katalog v `tradereplay.sqlite` a soubory v `data/datasets` už aplikace nepoužívá; smazat je jde až po pár dnech bez problémů.
+
+TradeStats běží jako služba `tradestats` v profilu `stats` na https://tradestats.138-2-189-34.sslip.io za basic auth v Caddy (uživatel `ondra`, bcrypt hash v `production.env`, nastavuje `set-stats-password.sh`). Úložiště čte jen pro čtení, cache je v `/srv/tradestats-cache`. Compose příkazy pro všechny služby: `sudo docker compose --env-file deploy/production.env --profile stats …`.
+
+Data doplňuje systemd timer `marketdata-update.timer` denně v 05:30 UTC (`docker run marketdata:latest update`, jen uzavřené dny UTC). Kontrola: `sudo journalctl -u marketdata-update`, `sudo docker run --rm -v /srv/marketdata:/data marketdata:latest status`, výsledek posledního běhu v `/srv/marketdata/status.json`. Nasazení a návrat zpět popisuje `deploy/oracle/README.md` v repozitáři MarketData.
+
 ## Plánované další kroky
 
-Týdenní doplňování všech Dukascopy instrumentů a pravidelné zálohy mimo server zatím nejsou nakonfigurované. Původní export a historická data zůstávají na lokálním počítači. Samotná týdenní aktualizace nechrání Always Free instanci před případným odebráním Oracle podle pravidel neaktivity.
+Pravidelné zálohy mimo server zatím nejsou nakonfigurované. Původní export a historická data zůstávají na lokálním počítači. Samotná týdenní aktualizace nechrání Always Free instanci před případným odebráním Oracle podle pravidel neaktivity.
 
 ## Aktualizace kódu
 
@@ -102,3 +110,5 @@ Kód se aktualizuje bez zásahu do `data/` a `deploy/production.env`: před nahr
 19. 11. 2026: tlačítko BE na lince SL otevřeného obchodu (posun SL na vstup) a výsledek obchodu Breakeven ve statistikách a exportu; zálohy `code-20261119T152632Z.tgz` a `backup-20261119T152632Z.sqlite`.
 
 19. 11. 2026: štítek SL | BE vedle sebe na lince SL a tlačítko Zpět pro vrácení SL z breakevenu na původní cenu; zálohy `code-20261119T153410Z.tgz` a `backup-20261119T153410Z.sqlite`.
+
+20. 11. 2026: přepnutí na sdílené úložiště `/srv/marketdata`, nasazení TradeStats za přihlášením a denního doplňování dat (release `tradestack-20261120-1404`, výpadek ~1 min, verify 398 datasetů bez chyb, první doplnění 32 instrumentů do 19. 11.); zálohy `code-20261120T141437Z.tgz`, `compose-20261120T141437Z.yaml`, `Caddyfile-20261120T141437Z`, `before-marketdata-2026-11-20T14-14-37-494Z.sqlite`, obraz `tradereplay-app:before-20261120-1404`.
