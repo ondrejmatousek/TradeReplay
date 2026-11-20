@@ -1,7 +1,8 @@
-# Linux VPS: both services share host networking. Node binds only 127.0.0.1.
+# Linux VPS: all services share host networking. Node apps bind only 127.0.0.1.
 services:
   app:
     build: .
+    image: tradereplay-app:latest
     init: true
     restart: unless-stopped
     network_mode: host
@@ -9,11 +10,35 @@ services:
       TRADE_REPLAY_ENV: production
       APP_ORIGIN: https://${DOMAIN:?Set DOMAIN to your real hostname}
       TRADE_REPLAY_DATA_DIR: /app/data
+      # Shared candle store (MarketData). Empty = previous layout with candles in /app/data.
+      MARKET_DATA_DIR: ${MARKET_DATA_DIR:-}
       PORT: "4173"
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
     volumes:
       - ${DATA_DIR:?Set DATA_DIR to the persistent absolute directory}:/app/data
+      - ${MARKET_DIR:-/srv/marketdata}:/app/market
+    logging:
+      options:
+        max-size: "10m"
+        max-file: "3"
+  # Statistics dashboard; started only with the "stats" profile (docker compose --profile stats).
+  # Its source is a sibling directory on the server (TRADESTATS_SRC, default ../tradestats).
+  tradestats:
+    profiles: ["stats"]
+    build: ${TRADESTATS_SRC:-../tradestats}
+    image: tradestats-app:latest
+    init: true
+    restart: unless-stopped
+    network_mode: host
+    environment:
+      APP_ORIGIN: https://${TRADESTATS_DOMAIN:?Set TRADESTATS_DOMAIN}
+      MARKET_DATA_DIR: /market
+      TRADE_STATS_DATA_DIR: /app/data
+      PORT: "4174"
+    volumes:
+      - ${MARKET_DIR:-/srv/marketdata}:/market:ro
+      - ${TRADESTATS_CACHE_DIR:-/srv/tradestats-cache}:/app/data
     logging:
       options:
         max-size: "10m"
@@ -24,6 +49,9 @@ services:
     network_mode: host
     environment:
       DOMAIN: ${DOMAIN:?Set DOMAIN}
+      TRADESTATS_DOMAIN: ${TRADESTATS_DOMAIN:?Set TRADESTATS_DOMAIN}
+      TRADESTATS_USER: ${TRADESTATS_USER:?Set TRADESTATS_USER}
+      TRADESTATS_PASSWORD_HASH: ${TRADESTATS_PASSWORD_HASH:?Set TRADESTATS_PASSWORD_HASH (caddy hash-password)}
     volumes:
       - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data

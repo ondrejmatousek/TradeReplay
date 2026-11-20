@@ -2,3 +2,13 @@
     encode zstd gzip
     reverse_proxy 127.0.0.1:4173
 }
+
+# TradeStats has no accounts of its own: the whole site is behind HTTP basic auth.
+# The password is stored only as a bcrypt hash (caddy hash-password) in production.env.
+{$TRADESTATS_DOMAIN} {
+    encode zstd gzip
+    basic_auth {
+        {$TRADESTATS_USER} {$TRADESTATS_PASSWORD_HASH}
+    }
+    reverse_proxy 127.0.0.1:4174
+}
