@@ -31,7 +31,7 @@ Od 20. 11. 2026 TradeReplay čte svíčky ze společného úložiště `/srv/mar
 
 TradeStats běží jako služba `tradestats` v profilu `stats` na https://tradestats.138-2-189-34.sslip.io veřejně bez přihlášení (basic auth byl 20. 11. 2026 odstraněn; zbylé `TRADESTATS_USER` a `TRADESTATS_PASSWORD_HASH` v `production.env` se už nepoužívají). Úložiště čte jen pro čtení, cache je v `/srv/tradestats-cache`. Compose příkazy pro všechny služby: `sudo docker compose --env-file deploy/production.env --profile stats …`.
 
-Data doplňuje systemd timer `marketdata-update.timer` denně v 05:30 UTC (`docker run marketdata:latest update`, jen uzavřené dny UTC). Kontrola: `sudo journalctl -u marketdata-update`, `sudo docker run --rm -v /srv/marketdata:/data marketdata:latest status`, výsledek posledního běhu v `/srv/marketdata/status.json`. Nasazení a návrat zpět popisuje `deploy/oracle/README.md` v repozitáři MarketData.
+Data doplňuje systemd timer `marketdata-update.timer` denně v 05:30 UTC (`docker run marketdata:latest update`, jen uzavřené dny UTC). TradeStats nová data načte sám: každých 10 minut porovná katalog a při změně je na pozadí přenačte (restart není potřeba). Starší měsíce s dírou opraví `sudo docker run --rm -v /srv/marketdata:/data marketdata:latest repair --instruments EURUSD --from RRRR-MM-01 --to RRRR-MM-01` (nejdřív s `--dry-run`); před zápisem zazálohuj katalog do `/srv/marketdata-backups` (vlastník uid 1000). Kontrola: `sudo journalctl -u marketdata-update`, `sudo docker run --rm -v /srv/marketdata:/data marketdata:latest status`, výsledek posledního běhu v `/srv/marketdata/status.json`. Nasazení a návrat zpět popisuje `deploy/oracle/README.md` v repozitáři MarketData.
 
 ## Plánované další kroky
 
@@ -114,3 +114,7 @@ Kód se aktualizuje bez zásahu do `data/` a `deploy/production.env`: před nahr
 20. 11. 2026: přepnutí na sdílené úložiště `/srv/marketdata`, nasazení TradeStats za přihlášením a denního doplňování dat (release `tradestack-20261120-1404`, výpadek ~1 min, verify 398 datasetů bez chyb, první doplnění 32 instrumentů do 19. 11.); zálohy `code-20261120T141437Z.tgz`, `compose-20261120T141437Z.yaml`, `Caddyfile-20261120T141437Z`, `before-marketdata-2026-11-20T14-14-37-494Z.sqlite`, obraz `tradereplay-app:before-20261120-1404`.
 
 20. 11. 2026 14:37 UTC: TradeStats bez přihlášení (Caddyfile bez basic_auth, `caddy reload` bez restartu); zálohy `Caddyfile-20261120T143659Z`, `compose-20261120T143659Z.yaml`.
+
+20. 11. 2026 15:00 UTC: oprava EURUSD 2.–6. 12. 2024 (starý import měl 1 svíčku denně): `repair` nahradil roční dataset 2024 dvanácti měsíčními, prosinec +7 064 minut; dvě sessions dál čtou připnutý původní dataset. Záloha katalogu po opravě `/srv/marketdata-backups/catalog-after-repair-2026-11-20T14-58-00-906Z.sqlite` (záloha před opravou selhala na právech složky).
+
+20. 11. 2026 15:07 UTC: release `tradestack-20261120-1505` – TradeStats načítá nová data bez restartu, MarketData s příkazem `repair`; TradeReplay beze změny. Zálohy `sources-20261120T150652Z.tgz`, obrazy `tradestats-app:before-20261120-1505`, `marketdata:before-20261120-1505`. První pokus vrátil rollback kvůli chybné kontrole ve skriptu (`--help` končí kódem 1).
