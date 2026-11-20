@@ -5,7 +5,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import {setTimeout as delay} from 'node:timers/promises';
 import { validateCandles } from '../src/engine.js';
-import { dataRoot, db, datasets } from './store.mjs';
+import { datasetsDir, rawDir as rawRoot, insertDataset, datasets } from './store.mjs';
 import { importRange, isExpectedClosedDay, DAY_MS as dayMs } from './import-range.mjs';
 
 export const importStatus = { running: false, progress: 0, message: '', error: null, datasetId: null };
@@ -25,9 +25,9 @@ export async function importDukascopy(from, to, report = () => {}, instrumentId 
   const { start, end, today, partial } = importRange(from,to);
   const existing = !partial && datasets().find(d => d.source === 'dukascopy' && (d.instrumentId||d.symbol)==spec.id && d.requestedFrom === from && d.requestedTo === to && !d.partial);
   if (existing) { report(100, 'Dataset už je uložený.'); return existing; }
-  const rawDir = join(dataRoot, 'raw', 'dukascopy', spec.id);
+  const rawDir = join(rawRoot, 'dukascopy', spec.id);
   await mkdir(rawDir, { recursive: true });
-  await mkdir(join(dataRoot, 'datasets'), { recursive: true });
+  await mkdir(datasetsDir, { recursive: true });
   const bars = [], emptyDays = [];
   let unmatchedBid = 0, unmatchedAsk = 0;
   const total = Math.ceil((end - start) / dayMs);
@@ -53,7 +53,8 @@ export async function importDukascopy(from, to, report = () => {}, instrumentId 
         if (!Array.isArray(data)) throw new Error('Neočekávaný formát Dukascopy.');
         if (!options.allowEmptyTradingDays && !mutableDay && !data.length && !isExpectedClosedDay(date)) throw new Error(`Chybí celý obchodní den ${date}. Import nebyl zveřejněn.`);
         // Today's response is a snapshot, never a permanent day cache.
-        if (!mutableDay) await atomicJson(path, data);
+        // An empty trading day from the last 3 days may still arrive at Dukascopy: not cached.
+        if (!mutableDay && (data.length || isExpectedClosedDay(date) || today - Date.parse(date) > 3 * dayMs)) await atomicJson(path, data);
       }
       if (!Array.isArray(data)) throw new Error(`Neplatná uložená data ${date}.`);
       if (!options.allowEmptyTradingDays && !mutableDay && !data.length && !isExpectedClosedDay(date)) throw new Error(`Chybí celý obchodní den ${date}. Import nebyl zveřejněn.`);
@@ -86,7 +87,7 @@ export async function importDukascopy(from, to, report = () => {}, instrumentId 
   if(spec.quote!=='USD' && spec.base!=='USD'){
     const ref=instrument(conversionInstrument(spec.quote));
     const conversion=await importDukascopy(from,to,(p,m)=>report(96,m),ref.id,options);
-    const fx=JSON.parse(await readFile(join(dataRoot,'datasets',conversion.id+'.json'),'utf8'));let cursor=0;
+    const fx=JSON.parse(await readFile(join(datasetsDir,conversion.id+'.json'),'utf8'));let cursor=0;
     for(const b of bars){while(cursor+1<fx.length && fx[cursor+1].time<=b.time)cursor++;
       const q=fx[cursor];if(q.time>b.time || b.time-q.time>3600){b.missingConversion=true;unmatchedConversion++;continue;}
       b.usdConversion=ref.base==='USD'?{bid:1/q.ask.close,ask:1/q.close,time:q.time}:{bid:q.close,ask:q.ask.close,time:q.time};
@@ -108,8 +109,8 @@ export async function importDukascopy(from, to, report = () => {}, instrumentId 
     priceType: 'bid+ask', unmatchedBid, unmatchedAsk, emptyDays:emptyDays.sort((a,b)=>a.date.localeCompare(b.date)), partial,
     coverageStatus:emptyDays.some(d=>!d.expectedClosure&&!d.partial)||unmatchedBid||unmatchedAsk||unmatchedConversion?'available-with-gaps':'validated-available',
     snapshotCutoff: end / 1000, gaps, version: 1 };
-  await atomicJson(join(dataRoot, 'datasets', `${id}.json`), bars);
-  db.prepare('INSERT OR IGNORE INTO datasets(id,metadata) VALUES (?,?)').run(id, JSON.stringify(metadata));
+  await atomicJson(join(datasetsDir, `${id}.json`), bars);
+  insertDataset(metadata);
   report(100, `Uloženo ${bars.length.toLocaleString('cs-CZ')} minutových svíček.`);
   return metadata;
 }

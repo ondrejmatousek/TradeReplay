@@ -1,5 +1,5 @@
 import {Worker} from 'node:worker_threads';
-import {getDataset,getBars,datasetSummaries,dataRoot} from './store.mjs';
+import {getDataset,getBars,datasetSummaries,dataRoot,datasetsDir} from './store.mjs';
 import {TIMEFRAMES} from '../src/engine.js';
 import {datasetInstrument} from '../src/instruments.js';
 const cache=new Map();
@@ -55,7 +55,7 @@ const MAX_HISTORY_FILES=4,MAX_HISTORY_LIMIT=3000;
 const results=new Map(),urgent=[],background=[],pending=new Map();
 let worker=null,running=false,nextId=0;
 function startWorker(){
-  worker=new Worker(new URL('./aggregate-worker.mjs',import.meta.url),{workerData:{dataRoot}});
+  worker=new Worker(new URL('./aggregate-worker.mjs',import.meta.url),{workerData:{dataRoot,datasetsDir}});
   worker.unref();
   worker.on('message',({id,candles,error})=>{
     const task=pending.get(id);pending.delete(id);running=false;

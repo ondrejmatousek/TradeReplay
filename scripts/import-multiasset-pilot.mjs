@@ -1,3 +1,4 @@
+import '../server/env.mjs';
 import { readFile,writeFile } from 'node:fs/promises';
 import { INSTRUMENTS } from '../src/instruments.js';
 import { importDukascopy } from '../server/importer.mjs';

@@ -1,3 +1,4 @@
+import '../server/env.mjs';
 // Independent later-year lane. The main history job reuses these immutable datasets.
 import {INSTRUMENTS} from '../src/instruments.js';
 import {importDukascopy,atomicJson} from '../server/importer.mjs';

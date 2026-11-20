@@ -1,3 +1,4 @@
+import './env.mjs';
 import {sessionData,chartHistory,timeframeHistory,warmAggregates,stopAggregateWorker} from './session-range.mjs';
 import {planSessionRange} from '../src/session-data.js';
 import { INSTRUMENTS,datasetInstrument } from '../src/instruments.js';
@@ -13,7 +14,7 @@ import { TIMEFRAMES, advance, openTrade, closeTrade, cancelOrder,moveStopToBreak
 import { validateDrawings } from '../src/drawing-model.js';
 import { createAuth } from './auth.mjs';
 import {createGoogleAuth} from './google-auth.mjs';
-import { dataRoot } from './store.mjs';
+import { dataRoot, marketRoot } from './store.mjs';
 import { join } from 'node:path';
 import { loadCotData } from './cot-data.mjs';
 
@@ -21,7 +22,7 @@ export async function createApp({ dev = false, authEnv = process.env, googleClie
   const auth=createAuth(authEnv);
   const google=createGoogleAuth({env:authEnv,auth,client:googleClient});
   if(dev && auth.required)throw new Error('Nasazení s přihlášením vyžaduje npm run build a npm start.');
-  const vite = dev ? await (await import('vite')).createServer({ server: { middlewareMode: true, watch:{ignored:['**/data/**',`${dataRoot.replaceAll('\\','/')}/**`]}, hmr:{port:Number(process.env.PORT || 4173)+10000} }, appType: 'spa' }) : null;
+  const vite = dev ? await (await import('vite')).createServer({ server: { middlewareMode: true, watch:{ignored:['**/data/**',`${dataRoot.replaceAll('\\','/')}/**`,...(marketRoot?[`${marketRoot.replaceAll('\\','/')}/**`]:[])]}, hmr:{port:Number(process.env.PORT || 4173)+10000} }, appType: 'spa' }) : null;
   const json = (res, code, body) => { res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(body)); };
   const server = http.createServer(async (req, res) => {
     try {
@@ -167,7 +168,7 @@ export async function createApp({ dev = false, authEnv = process.env, googleClie
 if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
   const app = await createApp({ dev: process.argv.includes('--dev') });
   const port = Number(process.env.PORT || 4173);
-  app.server.listen(port, '127.0.0.1', () => console.log(`TradeReplay ready: http://127.0.0.1:${port}`));
+  app.server.listen(port, '127.0.0.1', () => console.log(`TradeReplay ready: http://127.0.0.1:${port} · svíčky: ${marketRoot ?? dataRoot}`));
   // Precompute chart history candles in the background worker (skips files already cached on disk).
   setTimeout(()=>console.log(`Chart history cache: warming ${warmAggregates()} file/timeframe pairs in the background`),5000).unref();
   process.on('SIGINT', async () => { await app.close(); process.exit(0); });

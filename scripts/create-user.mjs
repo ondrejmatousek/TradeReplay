@@ -1,3 +1,4 @@
+import '../server/env.mjs';
 import {createInterface} from 'node:readline/promises';
 import {Writable} from 'node:stream';
 import {createUser} from '../server/auth.mjs';

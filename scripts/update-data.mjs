@@ -1,3 +1,4 @@
+import '../server/env.mjs';
 import { importDukascopy } from '../server/importer.mjs';
 
 const tomorrow = new Date(Math.floor(Date.now()/86400000)*86400000+86400000).toISOString().slice(0,10);

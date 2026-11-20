@@ -1,3 +1,4 @@
+import '../server/env.mjs';
 import {open,readFile,unlink,statfs} from 'node:fs/promises';
 import {join} from 'node:path';
 import {INSTRUMENTS} from '../src/instruments.js';

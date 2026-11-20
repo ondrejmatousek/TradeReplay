@@ -3,7 +3,7 @@ import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { instrument,validTick } from '../src/instruments.js';
 import { validateCandles } from '../src/engine.js';
-import { dataRoot,db } from './store.mjs';
+import { datasetsDir,insertDataset } from './store.mjs';
 import { atomicJson } from './importer.mjs';
 
 // Trade OHLC are kept separate from Dukascopy BID/ASK. Zero-spread execution is
@@ -21,6 +21,6 @@ export async function importFuturesOHLC({instrumentId,bars,provider='CSV',source
   const content=JSON.stringify(normalized),hash=createHash('sha256').update(content).digest('hex'),id=`${provider.toLowerCase()}-${spec.id.toLowerCase()}-${hash.slice(0,20)}`;
   const gaps=[];for(let i=1;i<normalized.length;i++){const minutes=(normalized[i].time-normalized[i-1].time)/60-1;if(minutes>0)gaps.push({after:normalized[i-1].time,before:normalized[i].time,minutes});}
   const metadata={id,source:provider.toLowerCase(),provider,symbol:spec.id,instrumentId:spec.id,label:spec.label,kind:'futures',baseTimeframe:'1m',sourceSymbol,continuous:true,priceType:'trade-ohlc',executionModel:'OHLC obchodů · nulový spread · bez komise/slippage',notice:String(notice).slice(0,2000),from:normalized[0].time,to:normalized.at(-1).time+60,count:normalized.length,hash,timezone:'UTC',aggregation:'UTC',gaps,unmatchedBid:0,unmatchedAsk:0,importedAt:new Date().toISOString(),partial:false,version:2};
-  await mkdir(join(dataRoot,'datasets'),{recursive:true});await atomicJson(join(dataRoot,'datasets',id+'.json'),normalized);
-  db.prepare('INSERT OR IGNORE INTO datasets(id,metadata) VALUES (?,?)').run(id,JSON.stringify(metadata));return metadata;
+  await mkdir(datasetsDir,{recursive:true});await atomicJson(join(datasetsDir,id+'.json'),normalized);
+  insertDataset(metadata);return metadata;
 }

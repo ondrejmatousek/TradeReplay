@@ -1,3 +1,4 @@
+import '../server/env.mjs';
 import { importDukascopy } from '../server/importer.mjs';
 try {
   const data = await importDukascopy(process.argv[2] || '2025-09-01', process.argv[3] || '2025-10-01', (p,m) => console.log(`${p}% ${m}`));

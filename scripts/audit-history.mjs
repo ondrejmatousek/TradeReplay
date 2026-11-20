@@ -1,9 +1,10 @@
+import '../server/env.mjs';
 import assert from 'node:assert/strict';
 import {createReadStream} from 'node:fs';
 import {readFile,writeFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import {join} from 'node:path';
-import {dataRoot,datasets,db} from '../server/store.mjs';
+import {dataRoot,datasets,db,datasetsDir} from '../server/store.mjs';
 import {INSTRUMENTS} from '../src/instruments.js';
 import {historyPlan} from '../server/history-plan.mjs';
 
@@ -18,7 +19,7 @@ try{
       const d=catalog.get(record.datasetId);assert.ok(d,`Chybí metadata ${record.datasetId}`);
       assert.equal(d.instrumentId,spec.id);assert.equal(d.count,record.count);assert.equal(d.requestedFrom,range.from);assert.equal(d.requestedTo,range.to);
       const hash=createHash('sha256');let bytes=0;
-      for await(const chunk of createReadStream(join(dataRoot,'datasets',d.id+'.json'))){hash.update(chunk);bytes+=chunk.length;}
+      for await(const chunk of createReadStream(join(datasetsDir,d.id+'.json'))){hash.update(chunk);bytes+=chunk.length;}
       assert.equal(hash.digest('hex'),d.hash,`Nesouhlasí obsah ${d.id}`);
       result.datasets++;result.bars+=d.count;result.bytes+=bytes;summary.bars+=d.count;summary.from=Math.min(summary.from,d.from);summary.to=Math.max(summary.to,d.to);
       summary.unexpectedEmptyDays.push(...(d.emptyDays||[]).filter(e=>!e.expectedClosure&&!e.partial).map(e=>e.date));

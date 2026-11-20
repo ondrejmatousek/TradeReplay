@@ -7,14 +7,14 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from '
 import { join } from 'node:path';
 import { aggregate, bucketStart } from '../src/engine.js';
 
-const { dataRoot } = workerData;
+const { dataRoot, datasetsDir } = workerData;
 const aggregateDir = join(dataRoot, 'aggregates');
 export const DISK_CACHED = new Set(['15m', '30m', '1h', '4h', '1D', '1W', '1M']);
 const files = new Map(), memory = new Map();
 
 function minutes(source) {
   if (!files.has(source.id)) {
-    const content = readFileSync(join(dataRoot, 'datasets', `${source.id}.json`), 'utf8');
+    const content = readFileSync(join(datasetsDir, `${source.id}.json`), 'utf8');
     if (createHash('sha256').update(content).digest('hex') !== source.hash) throw new Error('Kontrolní součet datasetu nesouhlasí. Soubor byl změněn nebo poškozen.');
     files.set(source.id, JSON.parse(content));
     if (files.size > 2) files.delete(files.keys().next().value);

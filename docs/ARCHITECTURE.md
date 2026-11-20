@@ -17,6 +17,8 @@ Dukascopy → dukascopy-node → raw denní BID/ASK JSON
 
 Normalizovaná minuta má UTC `time` v sekundách začátku svíčky, BID OHLC a `volume`, a objekt `ask` s ASK OHLC. Poskytovatel je součást identity datasetu. Pro další zdroj adaptér připraví stejný formát a vlastní metadata; nesmí do existujícího datasetu míchat jiného brokera. Hash se ověřuje při prvním načtení datasetu do paměti.
 
+**Společné úložiště svíček (MarketData).** S nastaveným `MARKET_DATA_DIR` čte TradeReplay katalog datasetů (`catalog.sqlite`), soubory `datasets/` i `raw/` ze sdíleného úložiště. To pravidelně plní služba MarketData (samostatné repo `../MarketData`) a čte ho i TradeStats. Sessions, účty a cache agregací zůstávají v `TRADE_REPLAY_DATA_DIR`. Datasety, které session přehrává (`datasetId` + `sourceDatasets`), se při uložení session zapíšou do tabulky `pins` a služba je nikdy nesmaže. Nahrazené snímky (`superseded`) se nenabízejí v seznamech, ale zůstávají čitelné, dokud existují. Import z UI zapisuje také do sdíleného úložiště. Bez `MARKET_DATA_DIR` platí původní uspořádání v jedné složce. Lokálně lze cestu nastavit v `.env` (viz `.env.example`, načítá `server/env.mjs`).
+
 `server/store.mjs`: SQLite v režimu WAL pro katalog a sessions, cenové řady v neměnných JSON souborech. Pro jeden pár a pilotní období je to jednoduché přenositelné úložiště. Při růstu historie lze nahradit načítání celých JSONů za indexované bloky/Parquet bez změny obchodních pravidel. Nyní se v paměti cachují nejvýše čtyři datasety.
 
 ## Sessions a pravidla

@@ -1,3 +1,4 @@
+import '../server/env.mjs';
 import assert from 'node:assert/strict';
 import { datasets, getBars } from '../server/store.mjs';
 import { TIMEFRAMES, aggregate, validateCandles } from '../src/engine.js';
