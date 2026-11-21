@@ -122,3 +122,5 @@ Kód se aktualizuje bez zásahu do `data/` a `deploy/production.env`: před nahr
 20. 11. 2026 15:16 UTC: TradeStats release `tradestack-20261120-1515` – výchozí čas Praha a období Vše s počtem dní a rozsahem, začátek dne a otevření trhů v čase grafu, favicon. Záloha `tradestats-src-20261120T151615Z.tgz`, obraz `tradestats-app:before-20261120-1515`. Předchozí dva pokusy (release 1514) vrátil rollback: chybná kontrola v rouře (`grep -q` + `pipefail`) a pak chybějící `public/` v Dockerfile (opraveno v TradeStats `3d94faf`).
 
 20. 11. 2026 15:28 UTC: TradeStats release `tradestack-20261120-1527` – začátek dne bez duplicit (Forex 17:00 NY, CME 18:00 NY, 00:00 UTC), popisky a otevření trhů s letním/zimním časem, výchozí začátek dne podle instrumentu. Záloha `tradestats-src-20261120T152811Z.tgz`, obraz `tradestats-app:before-20261120-1527`.
+
+21. 11. 2026: titulní ilustrace na přihlašovací stránce a náhledový obrázek odkazu (og:image `/og-image.png`, 1200×630); zálohy `code-20261121T095913Z.tgz` a `backup-20261121T095913Z.sqlite`.
