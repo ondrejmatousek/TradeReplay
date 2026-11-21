@@ -125,6 +125,8 @@
 .brand-mark{background:#f4c58c;color:#26221c}
 
 .login-page{min-height:100vh;display:grid;place-items:center;padding:24px;background:radial-gradient(ellipse at top,#222c38,#101317 65%)}.login-card{width:min(100%,420px);padding:36px;border:1px solid var(--border);border-radius:16px;background:#181d24;display:grid;gap:18px}.login-card h1{font-size:30px}.login-card .brand-mark{width:44px;height:44px}.login-card svg{width:29px;height:29px}.login-card .eyebrow{margin:8px 0 0}.account-logout{max-width:230px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px}
+.login-page{grid-template-columns:minmax(0,760px) minmax(0,420px);justify-content:center;align-items:center;gap:64px;padding:48px}.login-hero{display:grid;gap:30px;min-width:0;grid-column:1;grid-row:1}.login-page>.login-card{grid-column:2;grid-row:1}.login-hero .eyebrow{color:var(--accent);font-size:12px;font-weight:700;letter-spacing:.18em;margin-bottom:14px}.login-hero h2{margin:0;font:800 44px/1.08 'Manrope Variable',sans-serif;letter-spacing:-1.5px;color:#f3f5f8}.login-hero p{margin:16px 0 0;max-width:620px;color:#9aa7b6;font-size:16px;line-height:1.6}.login-hero img{display:block;width:100%;height:auto}
+@media(max-width:1100px){.login-page{grid-template-columns:minmax(0,560px);gap:36px;padding:32px 20px}.login-hero,.login-page>.login-card{grid-column:1;grid-row:auto}.login-card{justify-self:center}.login-hero h2{font-size:34px}}@media(max-width:600px){.login-page{padding:20px 16px}.login-hero h2{font-size:28px}.login-hero p{font-size:15px}}
 
 .history-status{padding:20px;margin-bottom:24px}.history-status:empty{display:none}.history-status p{margin-top:7px}
 

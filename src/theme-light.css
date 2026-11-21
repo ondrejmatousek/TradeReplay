@@ -515,6 +515,10 @@ html.theme-light .login-page {background:radial-gradient(ellipse at top,#e7ecf1,
 }
 html.theme-light .login-card {background:#f4f6f8
 }
+html.theme-light .login-hero h2 {color:#0b0e13
+}
+html.theme-light .login-hero p {color:#4d5a6a
+}
 html.theme-light .session-history {background:#f0f3f6
 }
 html.theme-light .google-login {background:#0f0f0f;color:#f4f4f4!important;border:1px solid #212327
